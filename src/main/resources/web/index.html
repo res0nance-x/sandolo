@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>sandolo — Venice.AI Console</title>
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<link rel="alternate icon" type="image/x-icon" href="favicon.ico">
+	<link rel="stylesheet" href="css/sandolo.css">
+</head>
+<body>
+	<div id="app">
+		<header class="topbar">
+			<div class="topbar-left">
+				<span class="brand" title="Sandolo — Venice.AI Notebook Console"><img src="favicon.svg" alt="Sandolo"></span>
+				<div class="brand-meta">
+					<span class="brand-name">sandolo</span>
+					<span id="catalog-pill" class="meta-pill" title="Click to refresh live catalog from Venice.AI">models: loading</span>
+				</div>
+				<button id="balance-pill" class="balance-pill" type="button" title="Click to fetch Venice.AI balance &amp; rate limits">Balance</button>
+			</div>
+			<div class="topbar-right">
+				<span id="ws-status" class="status-pill status-connecting">connecting</span>
+				<span id="cell-count" class="meta-pill">0 cells</span>
+				<button id="jobs-btn" class="btn-ghost" type="button" title="Active background jobs">Jobs (0)</button>
+				<button id="chars-btn" class="btn-ghost" type="button" title="Browse Venice Characters">Characters</button>
+				<button id="settings-btn" class="btn-ghost" type="button" title="API key, output folder, spend cap">Settings</button>
+				<button id="clear-btn" class="btn-ghost" type="button" title="Clear notebook cells">Clear</button>
+			</div>
+		</header>
+
+		<main id="notebook" class="notebook">
+			<div id="empty-state" class="empty-state">
+				<div class="empty-logo"><img src="favicon.svg" alt="Sandolo"></div>
+				<h2>Venice.AI Inline Console</h2>
+				<p>Pick a mode below, chain cells via <code>@N</code>, drag-and-drop media, or type <code>/</code> slash commands directly in the console.</p>
+				<div id="example-chips" class="examples-grid"></div>
+			</div>
+			<div id="cells" class="cells"></div>
+		</main>
+
+		<footer class="prompt-dock">
+			<div id="slash-popup" class="slash-popup hidden" role="listbox"></div>
+			<div id="history-popup" class="history-popup hidden" role="dialog" aria-label="Search command history">
+				<input id="history-search-input" class="history-search-input" type="search" placeholder="Search history... (Enter to insert, Esc to close)" spellcheck="false" autocomplete="off">
+				<div id="history-results" class="history-results"></div>
+			</div>
+			<div id="model-popup" class="model-popup hidden" role="dialog" aria-label="Select model">
+				<div class="model-popup-header">
+					<input id="model-search-input" class="model-search-input" type="search" placeholder="Filter models by name, id, capability..." spellcheck="false" autocomplete="off">
+					<label class="toggle-chip" title="Show only privacy-preserving models">
+						<input id="model-privacy-toggle" type="checkbox">
+						<span>&#x1F512; Private</span>
+					</label>
+				</div>
+				<div id="model-popup-list" class="model-popup-list"></div>
+			</div>
+			<div id="params-drawer" class="params-drawer hidden"></div>
+
+			<div class="prompt-shell">
+				<div class="dock-tabs-row">
+					<div id="mode-tabs" class="mode-tabs" role="tablist">
+						<button type="button" class="mode-tab active" data-mode="chat">Chat</button>
+						<button type="button" class="mode-tab" data-mode="image">Image</button>
+						<button type="button" class="mode-tab" data-mode="edit">Edit</button>
+						<button type="button" class="mode-tab" data-mode="video">Video</button>
+						<button type="button" class="mode-tab" data-mode="audio">Audio</button>
+						<button type="button" class="mode-tab" data-mode="tools">Tools</button>
+					</div>
+					<div id="submode-pills" class="submode-pills"></div>
+				</div>
+
+				<div class="dock-controls-row">
+					<button id="model-picker-btn" class="model-picker-btn" type="button" title="Select model for this mode">
+						<span id="model-picker-icon" class="mp-icon"></span>
+						<span id="model-picker-label" class="mp-label">Select model</span>
+						<span id="model-picker-caret" class="mp-caret">&#x25BE;</span>
+					</button>
+					<button id="params-toggle-btn" class="btn-chip" type="button" title="Toggle model parameters">&#x2699; Params</button>
+					<button id="attach-btn" class="btn-chip" type="button" title="Attach image, video, audio, or document">+ Attach</button>
+					<input id="attach-file-input" type="file" multiple class="hidden">
+					<span id="quote-badge" class="quote-badge hidden" title="Estimated API cost"></span>
+					<span id="thread-badge" class="thread-badge hidden"></span>
+					<span id="smart-hint" class="smart-hint hidden"></span>
+				</div>
+
+				<div id="attachments-strip" class="attachments-strip hidden"></div>
+
+				<div class="prompt-input-row">
+					<span id="prompt-sigil" class="prompt-sigil">chat&gt;</span>
+					<textarea
+						id="prompt-input"
+						class="prompt-input"
+						rows="1"
+						spellcheck="true"
+						autocomplete="off"
+						placeholder="Message Venice, reference @cell, drop media, or type / for commands..."
+					></textarea>
+					<button id="run-btn" class="btn-primary" type="button">Run</button>
+				</div>
+				<div class="prompt-footer-row">
+					<span class="prompt-hints">
+						<kbd>Enter</kbd> run
+						&middot; <kbd>Shift+Enter</kbd> newline
+						&middot; <kbd>/</kbd> commands
+						&middot; <kbd>@</kbd> cell refs
+						&middot; <kbd>Ctrl+R</kbd> history
+						&middot; <kbd>Ctrl+M</kbd> models
+					</span>
+					<span id="outputs-hint" class="outputs-hint"></span>
+				</div>
+			</div>
+		</footer>
+	</div>
+
+	<!-- Settings Modal -->
+	<div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+		<div class="modal-backdrop" data-close="settings-modal"></div>
+		<div class="modal-card">
+			<div class="modal-header">
+				<h3>Settings</h3>
+				<button type="button" class="cell-action-btn" data-close="settings-modal">&times;</button>
+			</div>
+			<div class="modal-body">
+				<div class="field-group">
+					<label>API Key Status</label>
+					<div id="settings-key-status" class="key-status-box">Checking...</div>
+				</div>
+				<div class="field-group">
+					<label for="settings-api-key">Override Venice API Key <span class="muted">(stored in ~/.sandolo/config.json; never sent to browser JS)</span></label>
+					<input id="settings-api-key" type="password" placeholder="Leave blank to keep current / fallback key" autocomplete="off">
+				</div>
+				<div class="field-group">
+					<label for="settings-outputs-dir">Outputs Directory</label>
+					<input id="settings-outputs-dir" type="text" placeholder="D:\data\venice\outputs">
+				</div>
+				<div class="field-row">
+					<div class="field-group">
+						<label for="settings-max-usd">Max USD Spend Cap <span class="muted">(video/music quote guard)</span></label>
+						<input id="settings-max-usd" type="number" step="0.05" min="0" placeholder="No limit">
+					</div>
+					<div class="field-group checkbox-group">
+						<label><input id="settings-auto-cleanup" type="checkbox" checked> Delete remote video/audio after local save</label>
+						<label><input id="settings-privacy-only" type="checkbox"> Default model filter to private only</label>
+					</div>
+				</div>
+				<div class="field-row actions-row">
+					<button id="settings-refresh-catalog-btn" type="button" class="btn-ghost">Refresh Live Catalog</button>
+					<div class="spacer"></div>
+					<button id="settings-save-btn" type="button" class="btn-primary">Save Settings</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Characters Modal -->
+	<div id="chars-modal" class="modal hidden" role="dialog" aria-modal="true">
+		<div class="modal-backdrop" data-close="chars-modal"></div>
+		<div class="modal-card modal-wide">
+			<div class="modal-header">
+				<h3>Venice Characters</h3>
+				<button type="button" class="cell-action-btn" data-close="chars-modal">&times;</button>
+			</div>
+			<div class="modal-body">
+				<div class="chars-toolbar">
+					<input id="chars-search-input" type="search" placeholder="Search characters...">
+					<select id="chars-sort-select">
+						<option value="featured">Featured</option>
+						<option value="highestRating">Highest Rated</option>
+						<option value="imports">Most Imported</option>
+						<option value="mostRecent">Most Recent</option>
+					</select>
+					<button id="chars-search-btn" type="button" class="btn-primary">Search</button>
+				</div>
+				<div id="chars-grid" class="chars-grid"></div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Lightbox -->
+	<div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+		<div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+		<div class="lightbox-content">
+			<img id="lightbox-img" alt="Preview">
+			<video id="lightbox-video" class="hidden" controls playsinline></video>
+			<div class="lightbox-caption" id="lightbox-caption"></div>
+		</div>
+	</div>
+
+	<div id="toast" class="toast hidden"></div>
+	<script type="module" src="js/main.js"></script>
+</body>
+</html>

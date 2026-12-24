@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>sandolo — Popout</title>
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<link rel="alternate icon" type="image/x-icon" href="favicon.ico">
+	<link rel="stylesheet" href="css/sandolo.css">
+</head>
+<body>
+	<div id="popout-app" class="popout-shell">
+		<header class="topbar popout-header">
+			<div class="topbar-left">
+				<span class="brand"><img src="favicon.svg" alt="Sandolo"></span>
+				<span id="popout-ref" class="cell-ref-btn">@?</span>
+				<span id="popout-title" class="popout-title">Loading...</span>
+			</div>
+			<div class="topbar-right">
+				<span id="popout-status" class="meta-pill hidden"></span>
+				<button id="popout-refresh-btn" class="btn-ghost" type="button">&#x21BB; Refresh</button>
+			</div>
+		</header>
+		<main id="popout-body" class="popout-body"></main>
+	</div>
+
+	<div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+		<div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+		<div class="lightbox-content">
+			<img id="lightbox-img" alt="Preview">
+			<video id="lightbox-video" class="hidden" controls playsinline></video>
+			<div class="lightbox-caption" id="lightbox-caption"></div>
+		</div>
+	</div>
+	<script type="module" src="js/popout.js"></script>
+</body>
+</html>
